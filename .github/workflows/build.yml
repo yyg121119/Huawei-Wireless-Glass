@@ -1,0 +1,264 @@
+
+name: Build Huawei Wireless Glass
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Create Android project
+        shell: bash
+        run: |
+          mkdir -p app/src/main/java/com/huawei/wirelessglass
+
+          cat > settings.gradle.kts <<'EOF'
+          pluginManagement {
+              repositories {
+                  google()
+                  mavenCentral()
+                  gradlePluginPortal()
+              }
+          }
+          dependencyResolutionManagement {
+              repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+              repositories {
+                  google()
+                  mavenCentral()
+              }
+          }
+          rootProject.name = "Huawei-Wireless-Glass"
+          include(":app")
+          EOF
+
+          cat > build.gradle.kts <<'EOF'
+          plugins {
+              id("com.android.application") version "8.7.3" apply false
+              id("org.jetbrains.kotlin.android") version "2.0.21" apply false
+              id("org.jetbrains.kotlin.plugin.compose") version "2.0.21" apply false
+          }
+          EOF
+
+          cat > app/build.gradle.kts <<'EOF'
+          plugins {
+              id("com.android.application")
+              id("org.jetbrains.kotlin.android")
+              id("org.jetbrains.kotlin.plugin.compose")
+          }
+
+          android {
+              namespace = "com.huawei.wirelessglass"
+              compileSdk = 35
+
+              defaultConfig {
+                  applicationId = "com.huawei.wirelessglass"
+                  minSdk = 26
+                  targetSdk = 35
+                  versionCode = 1
+                  versionName = "1.0.0"
+              }
+
+              compileOptions {
+                  sourceCompatibility = JavaVersion.VERSION_17
+                  targetCompatibility = JavaVersion.VERSION_17
+              }
+
+              kotlinOptions {
+                  jvmTarget = "17"
+              }
+
+              buildFeatures {
+                  compose = true
+              }
+          }
+
+          dependencies {
+              implementation(platform("androidx.compose:compose-bom:2024.12.01"))
+              implementation("androidx.activity:activity-compose:1.9.3")
+              implementation("androidx.compose.ui:ui")
+              implementation("androidx.compose.ui:ui-graphics")
+              implementation("androidx.compose.foundation:foundation")
+              implementation("androidx.compose.material3:material3")
+              implementation("androidx.compose.material:material-icons-extended")
+          }
+          EOF
+
+          cat > app/src/main/AndroidManifest.xml <<'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+              <uses-permission android:name="android.permission.ACCESS_WIFI_STATE"/>
+              <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
+              <application
+                  android:theme="@android:style/Theme.Material.Light.NoActionBar"
+                  android:label="Wireless Glass"
+                  android:allowBackup="false">
+                  <activity
+                      android:name=".MainActivity"
+                      android:exported="true">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN"/>
+                          <category android:name="android.intent.category.LAUNCHER"/>
+                      </intent-filter>
+                  </activity>
+              </application>
+          </manifest>
+          EOF
+
+          cat > app/src/main/java/com/huawei/wirelessglass/MainActivity.kt <<'EOF'
+          package com.huawei.wirelessglass
+
+          import android.content.Intent
+          import android.os.Bundle
+          import android.os.Build
+          import android.provider.Settings
+          import androidx.activity.ComponentActivity
+          import androidx.activity.compose.setContent
+          import androidx.compose.foundation.*
+          import androidx.compose.foundation.layout.*
+          import androidx.compose.foundation.shape.CircleShape
+          import androidx.compose.foundation.shape.RoundedCornerShape
+          import androidx.compose.material.icons.Icons
+          import androidx.compose.material.icons.filled.*
+          import androidx.compose.material3.*
+          import androidx.compose.runtime.*
+          import androidx.compose.ui.*
+          import androidx.compose.ui.graphics.*
+          import androidx.compose.ui.text.font.FontWeight
+          import androidx.compose.ui.unit.*
+          import androidx.compose.ui.window.Dialog
+          import androidx.compose.ui.window.DialogProperties
+
+          class MainActivity : ComponentActivity() {
+              override fun onCreate(savedInstanceState: Bundle?) {
+                  super.onCreate(savedInstanceState)
+                  setContent {
+                      Screen(
+                          openSettings = {
+                              try {
+                                  startActivity(
+                                      Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)
+                                  )
+                              } catch (_: Exception) {
+                                  startActivity(Intent(Settings.ACTION_SETTINGS))
+                              }
+                          }
+                      )
+                  }
+              }
+          }
+
+          @Composable
+          fun Screen(openSettings: () -> Unit) {
+              var help by remember { mutableStateOf(false) }
+
+              val background = Brush.linearGradient(
+                  listOf(
+                      Color(0xFF10182E),
+                      Color(0xFF28476C),
+                      Color(0xFF6A91B8),
+                      Color(0xFF17243D)
+                  )
+              )
+
+              MaterialTheme {
+                  Box(
+                      Modifier.fillMaxSize().background(background)
+                  ) {
+                      Column(
+                          Modifier.fillMaxSize()
+                              .verticalScroll(rememberScrollState())
+                              .padding(22.dp),
+                          horizontalAlignment = Alignment.CenterHorizontally
+                      ) {
+                          Spacer(Modifier.height(35.dp))
+
+                          Text(
+                              "Wireless",
+                              fontSize = 36.sp,
+                              color = Color.White,
+                              fontWeight = FontWeight.Bold
+                          )
+
+                          Text(
+                              "华为无线调试助手",
+                              color = Color(0xFFD4E6FA)
+                          )
+
+                          Spacer(Modifier.height(32.dp))
+
+                          GlassPanel {
+                              Text(
+                                  "无线调试状态",
+                                  color = Color.White,
+                                  fontSize = 17.sp,
+                                  fontWeight = FontWeight.Bold
+                              )
+
+                              Spacer(Modifier.height(25.dp))
+
+                              Box(
+                                  Modifier.size(115.dp)
+                                      .background(
+                                          Color(0x449DDCFF),
+                                          CircleShape
+                                      )
+                                      .border(
+                                          1.dp,
+                                          Color(0x99FFFFFF),
+                                          CircleShape
+                                      ),
+                                  contentAlignment = Alignment.Center
+                              ) {
+                                  Icon(
+                                      Icons.Default.Wifi,
+                                      null,
+                                      tint = Color(0xFFC1E9FF),
+                                      modifier = Modifier.size(65.dp)
+                                  )
+                              }
+
+                              Spacer(Modifier.height(18.dp))
+
+                              Text(
+                                  "Wireless Debugging",
+                                  color = Color.White,
+                                  fontSize = 20.sp,
+                                  fontWeight = FontWeight.Bold
+                              )
+
+                              Text(
+                                  "等待系统授权",
+                                  color = Color(0xFFD4E6FA),
+                                  fontSize = 12.sp
+                              )
+
+                              Spacer(Modifier.height(24.dp))
+
+                              Button(
+                                  onClick = openSettings,
+                                  modifier = Modifier.fillMaxWidth()
+                                      .height(55.dp),
+                                  shape = RoundedCornerShape(22.dp),
+                                  colors = ButtonDefaults.buttonColors(
+                                      containerColor = Color(0xFFBDE7FF),
+                                      contentColor = Color(0xFF173653)
+                                  )
+                              ) {
+                                  Icon(Icons.Default.Wifi, null)
+                                  Spacer(Modifier.width(8.dp))
+                                  Text(
+                                      "开启无线调试",
+                                      fontWeight = FontWeight.Bold
+                                  )
+                              }
+            

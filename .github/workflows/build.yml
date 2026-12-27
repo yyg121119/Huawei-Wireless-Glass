@@ -1,10 +1,11 @@
 
-name: Build Huawei Wireless Glass
+name: Huawei Wireless Glass APK
 
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches:
+      - main
 
 permissions:
   contents: read
@@ -17,12 +18,20 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Create Android project
+      - name: Setup JDK
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Generate Android project
         shell: bash
         run: |
-          mkdir -p app/src/main/java/com/huawei/wirelessglass
+          python3 - <<'PY'
+          from pathlib import Path
 
-          cat > settings.gradle.kts <<'EOF'
+          files = {
+              "settings.gradle.kts": """
           pluginManagement {
               repositories {
                   google()
@@ -39,17 +48,15 @@ jobs:
           }
           rootProject.name = "Huawei-Wireless-Glass"
           include(":app")
-          EOF
-
-          cat > build.gradle.kts <<'EOF'
+          """,
+              "build.gradle.kts": """
           plugins {
               id("com.android.application") version "8.7.3" apply false
               id("org.jetbrains.kotlin.android") version "2.0.21" apply false
               id("org.jetbrains.kotlin.plugin.compose") version "2.0.21" apply false
           }
-          EOF
-
-          cat > app/build.gradle.kts <<'EOF'
+          """,
+              "app/build.gradle.kts": """
           plugins {
               id("com.android.application")
               id("org.jetbrains.kotlin.android")
@@ -86,21 +93,18 @@ jobs:
               implementation(platform("androidx.compose:compose-bom:2024.12.01"))
               implementation("androidx.activity:activity-compose:1.9.3")
               implementation("androidx.compose.ui:ui")
-              implementation("androidx.compose.ui:ui-graphics")
               implementation("androidx.compose.foundation:foundation")
               implementation("androidx.compose.material3:material3")
               implementation("androidx.compose.material:material-icons-extended")
           }
-          EOF
-
-          cat > app/src/main/AndroidManifest.xml <<'EOF'
-          <?xml version="1.0" encoding="utf-8"?>
+          """,
+              "app/src/main/AndroidManifest.xml": """
           <manifest xmlns:android="http://schemas.android.com/apk/res/android">
               <uses-permission android:name="android.permission.ACCESS_WIFI_STATE"/>
               <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
               <application
-                  android:theme="@android:style/Theme.Material.Light.NoActionBar"
                   android:label="Wireless Glass"
+                  android:theme="@android:style/Theme.Material.Light.NoActionBar"
                   android:allowBackup="false">
                   <activity
                       android:name=".MainActivity"
@@ -112,9 +116,8 @@ jobs:
                   </activity>
               </application>
           </manifest>
-          EOF
-
-          cat > app/src/main/java/com/huawei/wirelessglass/MainActivity.kt <<'EOF'
+          """,
+              "app/src/main/java/com/huawei/wirelessglass/MainActivity.kt": """
           package com.huawei.wirelessglass
 
           import android.content.Intent
@@ -128,31 +131,27 @@ jobs:
           import androidx.compose.foundation.shape.CircleShape
           import androidx.compose.foundation.shape.RoundedCornerShape
           import androidx.compose.material.icons.Icons
-          import androidx.compose.material.icons.filled.*
+          import androidx.compose.material.icons.filled.Wifi
           import androidx.compose.material3.*
           import androidx.compose.runtime.*
           import androidx.compose.ui.*
           import androidx.compose.ui.graphics.*
           import androidx.compose.ui.text.font.FontWeight
           import androidx.compose.ui.unit.*
-          import androidx.compose.ui.window.Dialog
-          import androidx.compose.ui.window.DialogProperties
 
           class MainActivity : ComponentActivity() {
               override fun onCreate(savedInstanceState: Bundle?) {
                   super.onCreate(savedInstanceState)
                   setContent {
-                      Screen(
-                          openSettings = {
-                              try {
-                                  startActivity(
-                                      Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)
-                                  )
-                              } catch (_: Exception) {
-                                  startActivity(Intent(Settings.ACTION_SETTINGS))
-                              }
+                      Screen {
+                          try {
+                              startActivity(
+                                  Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)
+                              )
+                          } catch (_: Exception) {
+                              startActivity(Intent(Settings.ACTION_SETTINGS))
                           }
-                      )
+                      }
                   }
               }
           }
@@ -161,104 +160,114 @@ jobs:
           fun Screen(openSettings: () -> Unit) {
               var help by remember { mutableStateOf(false) }
 
-              val background = Brush.linearGradient(
-                  listOf(
-                      Color(0xFF10182E),
-                      Color(0xFF28476C),
-                      Color(0xFF6A91B8),
-                      Color(0xFF17243D)
+              Box(
+                  Modifier.fillMaxSize().background(
+                      Brush.linearGradient(
+                          listOf(
+                              Color(0xFF10182E),
+                              Color(0xFF28476C),
+                              Color(0xFF638CB7),
+                              Color(0xFF17243D)
+                          )
+                      )
                   )
-              )
-
-              MaterialTheme {
-                  Box(
-                      Modifier.fillMaxSize().background(background)
+              ) {
+                  Column(
+                      Modifier.fillMaxSize()
+                          .verticalScroll(rememberScrollState())
+                          .padding(22.dp),
+                      horizontalAlignment = Alignment.CenterHorizontally
                   ) {
-                      Column(
-                          Modifier.fillMaxSize()
-                              .verticalScroll(rememberScrollState())
-                              .padding(22.dp),
-                          horizontalAlignment = Alignment.CenterHorizontally
-                      ) {
-                          Spacer(Modifier.height(35.dp))
+                      Spacer(Modifier.height(35.dp))
+
+                      Text(
+                          "Wireless",
+                          fontSize = 36.sp,
+                          color = Color.White,
+                          fontWeight = FontWeight.Bold
+                      )
+
+                      Text(
+                          "华为无线调试助手",
+                          color = Color(0xFFD4E6FA)
+                      )
+
+                      Spacer(Modifier.height(32.dp))
+
+                      GlassPanel {
+                          Text(
+                              "无线调试状态",
+                              color = Color.White,
+                              fontSize = 18.sp,
+                              fontWeight = FontWeight.Bold
+                          )
+
+                          Spacer(Modifier.height(25.dp))
+
+                          Box(
+                              Modifier.size(115.dp)
+                                  .background(Color(0x449DDCFF), CircleShape)
+                                  .border(1.dp, Color(0x99FFFFFF), CircleShape),
+                              contentAlignment = Alignment.Center
+                          ) {
+                              Icon(
+                                  Icons.Default.Wifi,
+                                  null,
+                                  tint = Color(0xFFC1E9FF),
+                                  modifier = Modifier.size(65.dp)
+                              )
+                          }
+
+                          Spacer(Modifier.height(18.dp))
 
                           Text(
-                              "Wireless",
-                              fontSize = 36.sp,
+                              "Wireless Debugging",
                               color = Color.White,
+                              fontSize = 20.sp,
                               fontWeight = FontWeight.Bold
                           )
 
                           Text(
-                              "华为无线调试助手",
-                              color = Color(0xFFD4E6FA)
+                              "等待系统授权",
+                              color = Color(0xFFD4E6FA),
+                              fontSize = 12.sp
                           )
 
-                          Spacer(Modifier.height(32.dp))
+                          Spacer(Modifier.height(24.dp))
 
-                          GlassPanel {
-                              Text(
-                                  "无线调试状态",
-                                  color = Color.White,
-                                  fontSize = 17.sp,
-                                  fontWeight = FontWeight.Bold
+                          Button(
+                              onClick = openSettings,
+                              modifier = Modifier.fillMaxWidth().height(55.dp),
+                              shape = RoundedCornerShape(22.dp),
+                              colors = ButtonDefaults.buttonColors(
+                                  containerColor = Color(0xFFBDE7FF),
+                                  contentColor = Color(0xFF173653)
                               )
+                          ) {
+                              Icon(Icons.Default.Wifi, null)
+                              Spacer(Modifier.width(8.dp))
+                              Text("开启无线调试", fontWeight = FontWeight.Bold)
+                          }
+                      }
 
-                              Spacer(Modifier.height(25.dp))
+                      Spacer(Modifier.height(18.dp))
 
-                              Box(
-                                  Modifier.size(115.dp)
-                                      .background(
-                                          Color(0x449DDCFF),
-                                          CircleShape
-                                      )
-                                      .border(
-                                          1.dp,
-                                          Color(0x99FFFFFF),
-                                          CircleShape
-                                      ),
-                                  contentAlignment = Alignment.Center
-                              ) {
-                                  Icon(
-                                      Icons.Default.Wifi,
-                                      null,
-                                      tint = Color(0xFFC1E9FF),
-                                      modifier = Modifier.size(65.dp)
-                                  )
-                              }
+                      GlassPanel {
+                          Text("设备信息", color = Color.White,
+                              fontWeight = FontWeight.Bold)
+                          Info("品牌", Build.MANUFACTURER)
+                          Info("型号", Build.MODEL)
+                          Info("系统版本", Build.VERSION.RELEASE)
+                          Info("安全补丁", Build.VERSION.SECURITY_PATCH)
+                      }
 
-                              Spacer(Modifier.height(18.dp))
+                      Spacer(Modifier.height(18.dp))
 
-                              Text(
-                                  "Wireless Debugging",
-                                  color = Color.White,
-                                  fontSize = 20.sp,
-                                  fontWeight = FontWeight.Bold
-                              )
+                      GlassPanel {
+                          Text("权限说明", color = Color.White,
+                              fontWeight = FontWeight.Bold)
+                          Info("Root", "不需要")
+                          Info("BL 解锁", "不需要")
+                          Info("系统授权", "需要用户确认")
 
-                              Text(
-                                  "等待系统授权",
-                                  color = Color(0xFFD4E6FA),
-                                  fontSize = 12.sp
-                              )
-
-                              Spacer(Modifier.height(24.dp))
-
-                              Button(
-                                  onClick = openSettings,
-                                  modifier = Modifier.fillMaxWidth()
-                                      .height(55.dp),
-                                  shape = RoundedCornerShape(22.dp),
-                                  colors = ButtonDefaults.buttonColors(
-                                      containerColor = Color(0xFFBDE7FF),
-                                      contentColor = Color(0xFF173653)
-                                  )
-                              ) {
-                                  Icon(Icons.Default.Wifi, null)
-                                  Spacer(Modifier.width(8.dp))
-                                  Text(
-                                      "开启无线调试",
-                                      fontWeight = FontWeight.Bold
-                                  )
-                              }
-            
+                        

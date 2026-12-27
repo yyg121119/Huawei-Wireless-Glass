@@ -1,11 +1,10 @@
 
-name: Huawei Wireless Glass APK
+name: Huawei Wireless Glass Build
 
 on:
   workflow_dispatch:
   push:
-    branches:
-      - main
+    branches: [main]
 
 permissions:
   contents: read
@@ -15,7 +14,7 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout repository
+      - name: Checkout
         uses: actions/checkout@v4
 
       - name: Setup JDK
@@ -27,11 +26,9 @@ jobs:
       - name: Generate Android project
         shell: bash
         run: |
-          python3 - <<'PY'
-          from pathlib import Path
+          mkdir -p app/src/main/java/com/huawei/wirelessglass
 
-          files = {
-              "settings.gradle.kts": """
+          cat > settings.gradle.kts <<'END_SETTINGS'
           pluginManagement {
               repositories {
                   google()
@@ -40,7 +37,6 @@ jobs:
               }
           }
           dependencyResolutionManagement {
-              repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
               repositories {
                   google()
                   mavenCentral()
@@ -48,15 +44,17 @@ jobs:
           }
           rootProject.name = "Huawei-Wireless-Glass"
           include(":app")
-          """,
-              "build.gradle.kts": """
+          END_SETTINGS
+
+          cat > build.gradle.kts <<'END_ROOT'
           plugins {
               id("com.android.application") version "8.7.3" apply false
               id("org.jetbrains.kotlin.android") version "2.0.21" apply false
               id("org.jetbrains.kotlin.plugin.compose") version "2.0.21" apply false
           }
-          """,
-              "app/build.gradle.kts": """
+          END_ROOT
+
+          cat > app/build.gradle.kts <<'END_APP'
           plugins {
               id("com.android.application")
               id("org.jetbrains.kotlin.android")
@@ -97,11 +95,10 @@ jobs:
               implementation("androidx.compose.material3:material3")
               implementation("androidx.compose.material:material-icons-extended")
           }
-          """,
-              "app/src/main/AndroidManifest.xml": """
+          END_APP
+
+          cat > app/src/main/AndroidManifest.xml <<'END_MANIFEST'
           <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-              <uses-permission android:name="android.permission.ACCESS_WIFI_STATE"/>
-              <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
               <application
                   android:label="Wireless Glass"
                   android:theme="@android:style/Theme.Material.Light.NoActionBar"
@@ -116,8 +113,9 @@ jobs:
                   </activity>
               </application>
           </manifest>
-          """,
-              "app/src/main/java/com/huawei/wirelessglass/MainActivity.kt": """
+          END_MANIFEST
+
+          cat > app/src/main/java/com/huawei/wirelessglass/MainActivity.kt <<'END_KOTLIN'
           package com.huawei.wirelessglass
 
           import android.content.Intent
@@ -270,4 +268,9 @@ jobs:
                           Info("BL 解锁", "不需要")
                           Info("系统授权", "需要用户确认")
 
-                        
+                          TextButton(onClick = { help = true }) {
+                              Text("查看连接说明", color = Color(0xFFC1E9FF))
+                          }
+                      }
+
+                      Spacer(Modifier.he
